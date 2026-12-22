@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tonight’s sky planetarium</title>
+<meta name="claude:search" content="An interactive planetarium that shows the night sky for a chosen city and date, with a guided tour of the planets, constellations and star clusters that are up. Drag to look around, zoom, scrub through the night, search for objects and click them for details. A full-bleed teal night sky over dark hills with a side panel. Also a star map, sky chart or stargazing guide, similar to Stellarium.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Josefin+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="sky">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="stars" tabindex="0" role="application" aria-label="The night sky. Drag or use the arrow keys to look around, plus and minus to zoom, and Enter to identify what is in the centre."></canvas>
+  <header><h1>Tonight’s sky</h1><p id="where">Loading the stars…</p></header>
+  <div id="turn" role="group" aria-label="Look towards">
+    <button data-az="0">N</button><button data-az="90">E</button><button data-az="180">S</button><button data-az="270">W</button><button data-az="up">Up</button>
+    <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+  </div>
+</main>
+<section id="time" aria-label="Time">
+  <button id="play" aria-pressed="false">Play</button>
+  <output id="clock" for="scrub"></output>
+  <div id="ribbon"><canvas id="band" aria-hidden="true"></canvas><input id="scrub" type="range" min="0" max="1440" step="1" aria-label="Time of night"></div>
+  <button id="now">Now</button>
+</section>
+<aside id="panel" aria-label="Guide">
+  <div id="find"><input id="q" type="search" placeholder="Find a planet, star or constellation" aria-label="Find a planet, star or constellation" autocomplete="off"><ul id="hits" hidden></ul></div>
+  <nav role="tablist"><button role="tab" data-tab="tour" aria-controls="tour">Tour</button><button role="tab" data-tab="tonight" aria-controls="tonight">Tonight</button><button role="tab" data-tab="settings" aria-controls="settings">Settings</button></nav>
+  <div id="body">
+    <section id="card" hidden></section>
+    <section id="tour" role="tabpanel"></section>
+    <section id="tonight" role="tabpanel" hidden></section>
+    <section id="settings" role="tabpanel" hidden>
+      <h2>Where and when</h2>
+      <label for="place">Place</label><select id="place"></select>
+      <div id="coords" hidden><div><label for="lat">Latitude, north positive</label><input id="lat" type="number" min="-90" max="90" step="any"></div><div><label for="lon">Longitude, east positive</label><input id="lon" type="number" min="-180" max="180" step="any"></div><p>Times use your device’s time zone.</p></div>
+      <label for="date">Night beginning</label><input id="date" type="date" min="1900-01-01" max="2100-12-31">
+      <h2>How dark is it?</h2>
+      <div class="seg" role="radiogroup" aria-label="Sky darkness"><label><input type="radio" name="dark" value="2" id="d2">City</label><label><input type="radio" name="dark" value="1" id="d1">Suburb</label><label><input type="radio" name="dark" value="0" id="d0">Countryside</label></div>
+      <h2>Show</h2>
+      <div id="toggles"></div>
+      <p class="fine">Star positions and constellation figures come from d3-celestial by Olaf Frohn, using the Hipparcos catalogue. Planet and Moon positions are calculated with Astronomy Engine by Don Cross. The skyline is imaginary, so your own hills and buildings will differ.</p>
+    </section>
+  </div>
+</aside>
+<script src="astronomy.browser.min.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
