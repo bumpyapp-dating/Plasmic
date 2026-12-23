@@ -35,7 +35,7 @@ const val = (c, i, s) => { if (s !== 'sem') return c[s][i]; const r = c.v[MS[i]]
 const visits = (c, i) => val(c, i, src);
 const hidden = i => src === 'sem' && D.coverage[MS[i]] !== 'all';
 const world = i => src === 'sem' ? byId.est_traffic_ww.v[i] : D.totals[src][i];
-const partial = i => i === LAST && src !== 'sem';
+const partial = i => D.live.partial && i === LAST && src !== 'sem';
 const span = i => partial(i) ? `the 28 days ${SRC[src].from.split(', ')[1].replace(/^.* to /, 'to ')}` : full(i);
 const total = i => countries.reduce((s, c) => s + (visits(c, i) || 0), 0);
 const ranked = i => countries.filter(c => visits(c, i) > 0).sort((a, b) => visits(b, i) - visits(a, i));
@@ -171,8 +171,8 @@ function cardHtml(x) {
     const v = visits(x, month), S = SRC[src], r = x.v[MS[month]], rk = ranked(month).indexOf(x) + 1, ch = month ? daily(x, month) : null, kw = month && x.v[MS[month - 1]]?.[2];
     return `<p class="cap">Country</p><h2>${esc(x.name)}</h2>` + (v == null ? `<div class="box"><p>Not recorded in ${long(month)}. Before October the dashboard only kept Bumpy’s largest markets.</p></div>` : `<div><span class="big">${comma(v)}</span><p>${S.line} in ${span(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
       <div class="nums"><div class="box"><b>${rk ? '#' + rk : '—'}</b><span>of ${listed(month)} countries</span></div><div class="box"><b>${v && v / total(month) < .001 ? 'Under 0.1' : trim(v / total(month) * 100, 1)}%</b><span>of all ${S.one} placed on the map</span></div></div>`) +
-      `<div class="box">${chart(MS.map((_, i) => visits(x, i)), null, comma, `${S.name} by month in ${x.name}`)}${src === 'sem' ? '' : '<span class="fine">December covers 28 days.</span>'}</div>
-      <div class="box list srcs"><h3>${partial(month) ? 'December' : long(month)}, three ways</h3>${Object.keys(SRC).map(k => { const q = val(x, month, k); return `<button data-src="${k}"${k === src ? ' aria-current="true"' : ''}>${SRC[k].name}<span>${q == null ? 'Not recorded' : comma(q)}</span></button>`; }).join('')}</div>` +
+      `<div class="box">${chart(MS.map((_, i) => visits(x, i)), null, comma, `${S.name} by month in ${x.name}`)}${partial(LAST) ? `<span class="fine">${long(LAST)} covers 28 days.</span>` : ''}</div>
+      <div class="box list srcs"><h3>${long(month)}, three ways</h3>${Object.keys(SRC).map(k => { const q = val(x, month, k); return `<button data-src="${k}"${k === src ? ' aria-current="true"' : ''}>${SRC[k].name}<span>${q == null ? 'Not recorded' : comma(q)}</span></button>`; }).join('')}</div>` +
       (r ? `<p>Semrush sees ${comma(r[0])} on desktop and ${comma(r[1])} on mobile. Bumpy ranks for ${comma(r[2])} desktop keyword${r[2] === 1 ? '' : 's'} here${kw ? `, compared with ${comma(kw)} in ${long(month - 1)}` : ''}.</p>` : '') + `<p class="fine">${S.note}</p>${back}`;
   }
   const v = x.v[month], q = goalOf(x, month), s = status(x, month), p = share(x, month), ch = month ? change(x.v[month - 1], v, x) : null, qn = quarter(month).slice(4);
@@ -207,13 +207,14 @@ function renderExplore() {
   else { const t = tally(month), qn = quarter(month).slice(4); s = `<h2>${full(month)}, by goal</h2><p>${t.met} of ${t.all} metrics at their ${qn} goal, ${t.close} close and ${t.behind} behind.${t.none ? ` ${t.none} had no figure yet.` : ''}</p>${AREAS.map(a => `<div class="list"><h3>${AREA[a]}</h3>${metrics.filter(m => m.area === a).sort((x, y) => (share(x, month) ?? 9) - (share(y, month) ?? 9)).map(m => { const st = status(m, month), p = share(m, month); return go(m.id, `${esc(m.name)}<span class="st">${p == null ? 'No data' : icon(st, 7) + `<span>${WORDS[st]}, ${p > 9.99 ? 'over 999' : Math.round(p * 100)}%</span>`}</span>`); }).join('')}</div>`).join('')}`; }
   el.innerHTML = s; wire(el); icons(el); if ($('more')) $('more').onclick = () => { showAll = !showAll; renderExplore(); };
 }
-$('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures read straight from Google Analytics 4, Search Console and Semrush on 23 December 2026. The Goals view uses the same check where it could, and your SEO &amp; GEO dashboard for the rest. Nothing here updates by itself.</p><ul>
+const on = `${+D.live.on.slice(8)} ${MN[D.live.on.slice(5, 7)]} ${D.live.on.slice(0, 4)}`, upd = `${+D.updated.slice(8, 10)} ${MN[D.updated.slice(5, 7)]}`;
+$('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures read straight from Google Analytics 4, Search Console and Semrush on ${on}. The Goals view uses the same check where it could, and your SEO &amp; GEO dashboard for the rest. It is refreshed once a week.</p><ul>
   <li><b>Three ways to count.</b> GA4 counts website visits from organic search. Search Console counts clicks from Google. Semrush estimates visits from rankings. Pick one under the globe.</li>
-  <li><b>December is the latest 28 days.</b> GA4 covers ${D.live.ga}, Search Console ${D.live.gsc}. Changes are compared per day, so a shorter period doesn’t look like a fall.</li>
+  <li><b>${D.live.partial ? `${long(LAST)} is the latest 28 days.` : 'Every month shown is complete.'}</b> For ${long(LAST)}, GA4 covers ${D.live.ga} and Search Console ${D.live.gsc}. Changes are compared per day, so a shorter period doesn’t look like a fall.</li>
   <li><b>Measured beats estimated.</b> Semrush can be far off in a single country. Use it to compare rankings, and GA4 or Search Console to see what really happened.</li>
   <li><b>GA4 means the website only.</b> The same GA4 property also holds the iOS and Android apps, which are left out here.</li>
   <li><b>A few visits have no country.</b> Those, and some very small places, aren’t on the map.</li>
-  <li><b>Read from GA4:</b> organic sessions, engagement, events and sign-ups. Some earlier months differ from the dashboard. <b>Read from Semrush:</b> USA traffic, USA top 10 keywords and search features. All other metrics are the dashboard’s own figures, updated on 21 December.</li>
+  <li><b>Read from GA4:</b> organic sessions, engagement, events and sign-ups. Some earlier months differ from the dashboard. <b>Read from Semrush:</b> USA traffic, USA top 10 keywords and search features. All other metrics are the dashboard’s own figures, updated on ${upd}.</li>
   <li><b>Semrush country figures from June to September cover the largest markets only.</b></li>
   <li><b>Indexed pages read 5 from June to September</b> because they came from the wrong Search Console property. The jump in October is a fix, not growth.</li>
   <li><b>Goals change each quarter.</b> A month is compared with its own quarter’s goal. June uses the Q3 goal, as no earlier one was set.</li></ul>
