@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bumpy around the world</title>
+<meta name="claude:search" content="An interactive globe of Bumpy's organic search visits by country, June to December 2026, paired with a goals view that shows 36 SEO, AI visibility, web and app metrics moving towards their quarter goal. It has a guided tour, a month scrubber, search and a card with trend for each country and metric. White globe on the teal to blue Bumpy gradient. Also an SEO report, KPI dashboard or traffic map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" tabindex="0" role="application" aria-label="Interactive view. Drag or use the arrow keys to move, plus and minus to zoom. Everything shown here is also listed in the Explore tab."></canvas>
+  <header><img src="logo-white.svg" alt="Bumpy" width="132" height="69"><h1>Around the world</h1><p id="sub">Loading the numbers…</p></header>
+  <div id="scene" class="seg" role="group" aria-label="View"><button data-scene="world" aria-pressed="true">World</button><button data-scene="goals" aria-pressed="false">Goals</button></div>
+  <div id="legend"></div>
+  <div id="zoom" role="group" aria-label="Zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="home">Reset</button></div>
+  <div id="tip" hidden></div>
+</main>
+<section id="time" aria-label="Month">
+  <button id="play" class="main" aria-pressed="false">Play</button>
+  <div id="cap"></div>
+  <div id="bars" role="group" aria-label="Choose a month"></div>
+</section>
+<aside id="panel" aria-label="Guide">
+  <div id="find"><input id="q" type="search" placeholder="Find a country or a metric" aria-label="Find a country or a metric" autocomplete="off"><ul id="hits" hidden></ul></div>
+  <nav role="tablist"><button role="tab" data-tab="tour" aria-controls="tour">Tour</button><button role="tab" data-tab="explore" aria-controls="explore">Explore</button><button role="tab" data-tab="about" aria-controls="about">About</button></nav>
+  <div id="body">
+    <section id="card" hidden></section>
+    <section id="tour" role="tabpanel"></section>
+    <section id="explore" role="tabpanel" hidden></section>
+    <section id="about" role="tabpanel" hidden></section>
+  </div>
+</aside>
+<script src="vendor/d3-array.min.js"></script>
+<script src="vendor/d3-geo.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="tour.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
