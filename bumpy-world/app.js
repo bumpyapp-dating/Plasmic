@@ -169,7 +169,7 @@ function cardHtml(x) {
   const back = `<button data-close>${tab === 'tour' ? 'Back to the tour' : 'Back to the list'}</button>`;
   if (x.kind === 'country') {
     const v = visits(x, month), S = SRC[src], r = x.v[MS[month]], rk = ranked(month).indexOf(x) + 1, ch = month ? daily(x, month) : null, kw = month && x.v[MS[month - 1]]?.[2];
-    return `<p class="cap">Country</p><h2>${esc(x.name)}</h2>` + (v == null ? `<div class="box"><p>Not recorded in ${long(month)}. Before October the dashboard only kept Bumpy’s largest markets.</p></div>` : `<div><span class="big">${comma(v)}</span><p>${S.line} in ${span(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
+    return `<p class="cap">Country</p><h2>${esc(x.name)}</h2>` + (v == null ? `<div class="box"><p>Not recorded in ${long(month)}. Records for every country start in October.</p></div>` : `<div><span class="big">${comma(v)}</span><p>${S.line} in ${span(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
       <div class="nums"><div class="box"><b>${rk ? '#' + rk : '—'}</b><span>of ${listed(month)} countries</span></div><div class="box"><b>${v && v / total(month) < .001 ? 'Under 0.1' : trim(v / total(month) * 100, 1)}%</b><span>of all ${S.one} placed on the map</span></div></div>`) +
       `<div class="box">${chart(MS.map((_, i) => visits(x, i)), null, comma, `${S.name} by month in ${x.name}`)}${partial(LAST) ? `<span class="fine">${long(LAST)} covers 28 days.</span>` : ''}</div>
       <div class="box list srcs"><h3>${long(month)}, three ways</h3>${Object.keys(SRC).map(k => { const q = val(x, month, k); return `<button data-src="${k}"${k === src ? ' aria-current="true"' : ''}>${SRC[k].name}<span>${q == null ? 'Not recorded' : comma(q)}</span></button>`; }).join('')}</div>` +
@@ -178,7 +178,7 @@ function cardHtml(x) {
   const v = x.v[month], q = goalOf(x, month), s = status(x, month), p = share(x, month), ch = month ? change(x.v[month - 1], v, x) : null, qn = quarter(month).slice(4);
   return `<p class="cap">${esc(AREA[x.area])}</p><h2>${esc(x.name)}</h2><p>${esc(x.what)}</p>` + (v == null ? `<div class="box"><p>There is no figure for ${long(month)}.</p></div>` : `<div><span class="big">${esc(fmt(x, v))}</span><p>in ${full(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
     <div class="box"><span class="status">${icon(s)}${WORDS[s]}: ${Math.round(p * 100)}% of the ${qn} goal</span><div class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></div><span class="fine">${s === 'met' ? `The goal was ${esc(fmt(x, q))}.` : `${esc(gap(x, q - v))} to go to reach ${esc(fmt(x, q))}.`}</span></div>`) +
-    `<div class="box">${chart(x.v, MS.map((_, i) => goalOf(x, i)), y => fmt(x, y), x.name + ' by month')}<span class="fine">Dashed line: the goal for that quarter.</span></div><div><h3>What moves it</h3><p>${esc(x.lever)}</p></div>${x.note ? `<p class="fine"><b>Data note:</b> ${esc(x.note)}</p>` : ''}<p class="fine">Source: ${esc(x.tool)}.</p>${back}`;
+    `<div class="box">${chart(x.v, MS.map((_, i) => goalOf(x, i)), y => fmt(x, y), x.name + ' by month')}<span class="fine">Dashed line: the goal for that quarter.</span></div><div><h3>What moves it</h3><p>${esc(x.lever)}</p></div>${x.note ? `<p class="fine">${esc(x.note)}</p>` : ''}<p class="fine">Source: ${esc(x.tool)}.</p>${back}`;
 }
 function renderCard() { const c = $('card'); c.hidden = !sel; if (sel) { c.innerHTML = cardHtml(sel); icons(c); c.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { const k = b.dataset.src; setSrc(k); $('card').querySelector(`[data-src="${k}"]`)?.focus({preventScroll: true}); }); c.querySelector('[data-close]').onclick = () => { const id = sel.id; choose(null); $('body').querySelector(`[data-go="${id}"]`)?.focus(); }; } $('tour').hidden = !!sel || tab !== 'tour'; $('explore').hidden = !!sel || tab !== 'explore'; $('about').hidden = !!sel || tab !== 'about'; }
 const go = (id, h) => `<button data-go="${esc(id)}">${h}</button>`;
@@ -208,15 +208,13 @@ function renderExplore() {
   el.innerHTML = s; wire(el); icons(el); if ($('more')) $('more').onclick = () => { showAll = !showAll; renderExplore(); };
 }
 const on = `${+D.live.on.slice(8)} ${MN[D.live.on.slice(5, 7)]} ${D.live.on.slice(0, 4)}`, upd = `${+D.updated.slice(8, 10)} ${MN[D.updated.slice(5, 7)]}`;
-$('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures read straight from Google Analytics 4, Search Console and Semrush on ${on}. The Goals view uses the same check where it could, and your SEO &amp; GEO dashboard for the rest. It is refreshed once a week.</p><ul>
+$('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures read straight from Google Analytics 4, Search Console and Semrush on ${on}. The Goals view also draws on your SEO &amp; GEO dashboard. It is refreshed once a week.</p><ul>
   <li><b>Three ways to count.</b> GA4 counts website visits from organic search. Search Console counts clicks from Google. Semrush estimates visits from rankings. Pick one under the globe.</li>
   <li><b>${D.live.partial ? `${long(LAST)} is the latest 28 days.` : 'Every month shown is complete.'}</b> For ${long(LAST)}, GA4 covers ${D.live.ga} and Search Console ${D.live.gsc}. Changes are compared per day, so a shorter period doesn’t look like a fall.</li>
-  <li><b>Measured beats estimated.</b> Semrush can be far off in a single country. Use it to compare rankings, and GA4 or Search Console to see what really happened.</li>
-  <li><b>GA4 means the website only.</b> The same GA4 property also holds the iOS and Android apps, which are left out here.</li>
-  <li><b>A few visits have no country.</b> Those, and some very small places, aren’t on the map.</li>
-  <li><b>Read from GA4:</b> organic sessions, engagement, events and sign-ups. Some earlier months differ from the dashboard. <b>Read from Semrush:</b> USA traffic, USA top 10 keywords and search features. All other metrics are the dashboard’s own figures, updated on ${upd}.</li>
-  <li><b>Semrush country figures from June to September cover the largest markets only.</b></li>
-  <li><b>Indexed pages read 5 from June to September</b> because they came from the wrong Search Console property. The jump in October is a fix, not growth.</li>
+  <li><b>GA4 visits are website visits.</b> The iOS and Android apps aren’t included.</li>
+  <li><b>Read from GA4:</b> organic sessions, engagement, events and sign-ups. <b>Read from Semrush:</b> USA traffic, USA top 10 keywords and search features. All other metrics come from the dashboard, updated on ${upd}.</li>
+  <li><b>Semrush country figures</b> cover the largest markets from June to September, and every country from October.</li>
+  <li><b>Indexed pages</b> cover the whole bumpy.app domain from October, and a smaller part of it before then.</li>
   <li><b>Goals change each quarter.</b> A month is compared with its own quarter’s goal. June uses the Q3 goal, as no earlier one was set.</li></ul>
   <p>In the Goals view, distance is progress. Dots stop moving inwards at 180% of a goal and outwards at 50%, so a dot at the edge can be further along than it looks. Direction only separates the four areas.</p>
   <p class="fine">Map shapes are from Natural Earth, drawn with d3-geo. Borders are simplified.</p>`;
