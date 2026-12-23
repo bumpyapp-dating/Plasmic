@@ -17,6 +17,6 @@ Everything is read-only except the page itself and this folder's parent. Never c
 7. **Update the page** with `publish_files` in patch mode (index.html, style.css, app.js, tour.js, data.json), after `get_artifact` and `list_files`. If its version is not one this project saved, read it first and keep the other changes. If it is no longer public, tell the user before updating.
 8. Commit and push `bumpy-world/` to the working branch, then tell the user in a few lines what moved, what looks odd and the Semrush units used and left.
 
-Where each source starts: GA4 in January 2025, Search Console in September 2025, Semrush countries and the goals in June 2026. The app works this out from the empty months. `backfill.py` was the one-off read of the older months.
+Where each source starts: GA4 in January 2025, Search Console in September 2025, Semrush countries and the goals in June 2026. The app works this out from the empty months. `backfill.py` was the one-off read of the older months. App figures stay as they are, from June 2026: never add older app history to the page.
 
 Definitions: GA4 property 178188053, web platform only, Organic Search channel. Search Console `sc-domain:bumpy.app`. The last column is the latest 28 days of the current month from the 15th on; before that, it is the month that just ended. "Country" must be the `country` field, not `countryId`, which loses about a fifth of sessions.
