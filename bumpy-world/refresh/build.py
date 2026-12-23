@@ -31,6 +31,10 @@ if not pull: stop('no pull output found')
 today = dt.date.fromisoformat(pull['on'])
 if ((dt.date.fromisoformat(a.today) if a.today else dt.date.today()) - today).days > 1: stop('the pull is from ' + pull['on'])
 d = json.load(open(F)); places = json.load(open(os.path.join(H, 'places.json'))); old = d['months']; MS = pull['months']; cur = MS[-1]
+# months before the pull's window are kept as they are
+keep = [m for m in old if m < MS[0]]; K = len(keep)
+if MS[0] not in old: stop(f'the pull starts at {MS[0]}, which leaves a gap after {old[-1]}')
+past = {'days': d['days'][:K], 'tot': {k: v[:K] for k, v in d['totals'].items()}, 'c': {(c['c'], s): c[s][:K] for c in d['countries'] for s in ('ga', 'gsc')}, 'm': {m['k']: m['v'][:K] for m in d['metrics']}}
 at = lambda v, m: v[old.index(m)] if m in old else None
 # checks
 for i, m in enumerate(MS):
@@ -74,15 +78,20 @@ if pull['running']:
             r = C[k]['v'].setdefault(cur, [0, 0, 0]); r[1 if mob else 0] = int(tr)
             if not mob: r[2] = int(kw)
     d['coverage'][cur] = 'all'; d['live']['sem'] = f'{sd.day} {sd:%B}'
-for c in C.values(): c['v'] = {m: r for m, r in c['v'].items() if m in MS}
+for c in C.values(): c['v'] = {m: r for m, r in c['v'].items() if m in MS or m in keep}
 if M['est_traffic_ww']['v'][-1] is None: stop('no worldwide Semrush figure for ' + cur + '')
 d['totals'] = {'ga': M['org_sessions']['v'], 'gsc': [x[0] for x in pull['gsc']], 'imp': [x[1] for x in pull['gsc']]}
 f = lambda w: ' to '.join(f'{x.day} {x:%B}' for x in map(dt.date.fromisoformat, w))
 W = pull['w']; d['live'].update(on=pull['on'], partial=pull['running'], ga=f(W['ga'][-1]), gsc=f(W['gsc'][-1]))
 d['days'] = [(dt.date.fromisoformat(w[1]) - dt.date.fromisoformat(w[0])).days + 1 for w in W['ga']]
 d['months'] = MS; d['taken'] = pull['on']
+for c in C.values():
+    for s in ('ga', 'gsc'): c[s] = past['c'][c['c'], s] + c[s]
+for m in d['metrics']: m['v'] = past['m'][m['k']] + m['v']
+d['totals'] = {k: past['tot'][k] + v for k, v in d['totals'].items()}; d['days'] = past['days'] + d['days']; d['months'] = keep + MS
+if {len(x) for x in [*d['totals'].values(), d['days'], *(m['v'] for m in d['metrics']), *(c[s] for c in C.values() for s in ('ga', 'gsc'))]} != {len(d['months'])}: stop('the months do not line up')
 json.dump(d, open(a.out, 'w'), ensure_ascii=False, separators=(',', ':'))
-L = len(MS) - 1; print('months', MS, d['live'])
+print('months', len(keep), 'kept +', MS, d['live'])
 print('empty in last column:', [k for k in M if M[k]['v'][-1] is None])
 for s in ('ga', 'gsc'):
     r = sorted(C.values(), key=lambda c: -c[s][-1])[:12]; print(s, 'top', [(c['n'], c[s][-3:]) for c in r])

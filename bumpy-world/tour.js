@@ -1,12 +1,17 @@
 // The guided tour. Numbers are read from data.json; the words describe December 2026 and need a re-read when the data changes.
-window.makeTour = ({m, c, f, pct, count, tot}) => {
+window.makeTour = ({m, c, f, pct, count, tot, months, kw}) => {
   const now = k => f(k, m(k).v.at(-1)), was = (k, i = -2) => f(k, m(k).v.at(i)), goal = k => f(k, m(k).goal);
   const n = v => v.toLocaleString('en-US'), vis = (code, i = -1, s = 'ga') => n(c(code, i, s));
+  const word = q => [...kw.rank, ...kw.opps].find(x => x.q === q), sum = (l, k) => l.reduce((s, x) => s + x[k], 0), abroad = kw.opps.filter(x => x.g === 'near' && /foreigner/.test(x.q));
   return [
     {scene: 'world', at: [20, 18, 1], pick: [], title: 'Love beyond borders, on a map',
       text: `Each circle is a country where people came to Bumpy’s website from a search. These are real visits, counted by Google Analytics in the 28 days to 22 December.`,
-      nums: [[n(tot.ga.at(-1)), 'visits from search'], [n(tot.ga[0]), 'in all of June']],
+      nums: [[n(tot.ga.at(-1)), 'visits from search'], [n(tot.ga[0]), 'in January 2025']],
       more: `Drag to spin the globe, pinch or scroll to zoom, and choose any circle for its story.`},
+    {scene: 'world', at: [20, 18, 1], pick: [], play: true, title: 'How far Bumpy has come',
+      text: `In January 2025, the first month on record, ${n(tot.ga[0])} visits came from search. The latest 28 days brought more than ${Math.floor(tot.ga.at(-1) / tot.ga[0])} times as many.`,
+      nums: [[n(tot.ga[0]), 'in January 2025'], [n(tot.ga.at(-1)), 'in the latest 28 days']],
+      more: `The biggest climb came between November 2025 and January 2026, from ${n(tot.ga[months.indexOf('2025-11')])} visits to ${n(tot.ga[months.indexOf('2026-01')])}. Every month since has brought more visits than any month of 2025.`},
     {scene: 'world', at: [100, 24, 1.1], pick: ['us', 'in', 'ph'], title: 'Three countries share the lead',
       text: `The United States, India and the Philippines each bring in around 12,000 visits. India is growing fastest, with about a third more visits a day than in October.`,
       nums: [[vis('us'), 'United States'], [vis('in'), 'India'], [vis('ph'), 'Philippines']],
@@ -26,6 +31,14 @@ window.makeTour = ({m, c, f, pct, count, tot}) => {
       text: `These are clicks from Google Search. In the latest 28 days Bumpy appeared in results ${Math.round((tot.imp.at(-1) / tot.imp.at(-2) - 1) * 100)}% more often than in all of November, but clicks barely moved.`,
       nums: [[n(tot.gsc.at(-1)), `clicks, from ${n(tot.gsc.at(-2))}`], [n(tot.imp.at(-1)), `times seen, from ${n(tot.imp.at(-2))}`]],
       more: `Look at which new searches Bumpy is showing up for. If they fit, better titles could turn some of them into visits.`},
+    {scene: 'world', at: [60, 22, 1.05], pick: ['us', 'in', 'ph'], kw: 'rank', title: 'The words that bring people in',
+      text: `“International dating app” is Bumpy’s strongest dating keyword. It sits at #${Math.round(word('international dating app').p)} in Google on average.`,
+      list: kw.rank.slice(0, 5).map(x => `${x.q}: #${Math.round(x.p)}, ${n(x.c)} clicks`),
+      more: `Bumpy is in the top 3 for ${n(kw.bands[0][0])} dating keywords, and in the top 10 for ${n(kw.bands[1][0])} more.`},
+    {scene: 'world', at: [110, 14, 1.4], pick: ['ph'], kw: 'opps', title: 'The next keywords to win',
+      text: `Many people look for a dating app to meet foreigners, most of all in the Philippines. Bumpy is already on Google’s first page, but few people click.`,
+      nums: [[n(sum(abroad, 'i')), 'times seen'], [n(sum(abroad, 'c')), 'clicks']],
+      more: `The home page answers most of these searches today. A page about meeting foreigners would fit them better.`},
     {scene: 'goals', at: [0, 0, 1], pick: [], title: 'Now, how close are the goals?',
       text: `Every dot is one of the ${count.all} metrics on your dashboard. Dots inside the white circle have reached their Q4 goal. The further out a dot sits, the more there is left to do.`,
       nums: [[count.met, 'at goal'], [count.close, 'close, at 90% or more'], [count.behind, 'still behind']],
