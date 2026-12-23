@@ -25,11 +25,22 @@ const share = (m, i) => m.v[i] == null ? null : m.v[i] / goalOf(m, i);
 const status = (m, i) => { const p = share(m, i); return p == null ? 'none' : p >= 1 ? 'met' : p >= .9 ? 'close' : 'behind'; };
 const tally = i => metrics.reduce((o, m) => (o[status(m, i)]++, o.all++, o), {met: 0, close: 0, behind: 0, none: 0, all: 0});
 // Before October only the largest markets were recorded, so a missing country is unknown there and zero later.
-const visits = (c, i) => { const r = c.v[MS[i]]; return r ? r[0] + r[1] : D.coverage[MS[i]] === 'all' ? 0 : null; };
+const SRC = {
+  ga: {name: 'Website visits, GA4', one: 'visits', line: 'visits from organic search', max: 13500, from: `Google Analytics 4, ${D.live.ga}`, note: 'Measured by Google Analytics: website sessions that came from organic search. The apps aren’t included.'},
+  gsc: {name: 'Google clicks, Search Console', one: 'clicks', line: 'clicks from Google Search', max: 7500, from: `Search Console, ${D.live.gsc}`, note: 'Measured by Google Search Console: clicks from Google results to bumpy.app.'},
+  sem: {name: 'Estimates, Semrush', one: 'estimated visits', line: 'estimated visits', max: 14000, from: `Semrush, ${D.live.sem}`, note: 'Semrush works these out from rankings and search volumes. They are not measured visits.'}
+};
+let src = 'ga';
+const val = (c, i, s) => { if (s !== 'sem') return c[s][i]; const r = c.v[MS[i]]; return r ? r[0] + r[1] : D.coverage[MS[i]] === 'all' ? 0 : null; };
+const visits = (c, i) => val(c, i, src);
+const hidden = i => src === 'sem' && D.coverage[MS[i]] !== 'all';
+const world = i => src === 'sem' ? byId.est_traffic_ww.v[i] : D.totals[src][i];
+const partial = i => i === LAST && src !== 'sem';
+const span = i => partial(i) ? `the 28 days ${SRC[src].from.split(', ')[1].replace(/^.* to /, 'to ')}` : full(i);
 const total = i => countries.reduce((s, c) => s + (visits(c, i) || 0), 0);
 const ranked = i => countries.filter(c => visits(c, i) > 0).sort((a, b) => visits(b, i) - visits(a, i));
 const listed = i => countries.filter(c => visits(c, i) > 0).length;
-const TOUR = makeTour({m: k => ({v: byId[k].v, goal: byId[k].g['2026Q4']}), c: (k, i, col) => { const r = byId[k].v[MS.at(i)]; return col ? r[col] : r[0] + r[1]; }, f: (k, v) => fmt(byId[k], v), pct: k => Math.round(share(byId[k], LAST) * 100), count: tally(LAST)});
+const TOUR = makeTour({m: k => ({v: byId[k].v, goal: byId[k].g['2026Q4']}), c: (k, i, s) => val(byId[k], (i + N) % N, s), tot: D.totals, f: (k, v) => fmt(byId[k], v), pct: k => Math.round(share(byId[k], LAST) * 100), count: tally(LAST)});
 const land = topojson.feature(W, W.objects.land), borders = topojson.mesh(W, W.objects.countries, (a, b) => a !== b), shapes = {};
 topojson.feature(W, W.objects.countries).features.forEach(f => shapes[f.id] = f);
 const grid = d3.geoGraticule10();
@@ -87,7 +98,7 @@ function label(x, y, r, a, b, halo, prefer) {
     return true;
   }
 }
-const size = (v, R) => v > 0 ? Math.max(2, Math.sqrt(v / 14000) * R * .125) : 0;
+const size = (v, R) => v > 0 ? Math.max(2, Math.sqrt(v / SRC[src].max) * R * .125) : 0;
 function drawWorld(al) {
   const c = cam.world, [cx, cy] = centre(), R = globeR() * c.k, lens = globeR() * Math.min(1, c.k); proj.translate([cx, cy]).scale(R).rotate([-c.x, -c.y]); g.globalAlpha = al; g.save(); g.beginPath(); g.arc(cx, cy, lens, 0, TAU); g.clip();
   const s = g.createRadialGradient(cx - R * .35, cy - R * .4, R * .2, cx, cy, R); s.addColorStop(0, '#fff'); s.addColorStop(.72, '#fff'); s.addColorStop(1, '#e9f7fa');
@@ -142,6 +153,7 @@ const home = () => scene === 'world' ? [20, 18, 1] : [0, 0, 1];
 /* ---------- panel ---------- */
 const icon = (s, r = 8) => `<canvas class="ico" data-s="${s}" width="${(r + 2) * 4}" height="${(r + 2) * 4}" style="width:${(r + 2) * 2}px;height:${(r + 2) * 2}px" aria-hidden="true"></canvas>`;
 function icons(el) { el.querySelectorAll('.ico').forEach(c => { const x = c.getContext('2d'), n = c.width / 2; x.setTransform(2, 0, 0, 2, 0, 0); if (c.dataset.s === 'dot') { x.beginPath(); x.arc(n / 2, n / 2, n / 2 - 2, 0, TAU); x.fillStyle = '#1f86b0'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#fff'; x.stroke(); } else dot(x, n / 2, n / 2, n / 2 - 2, c.dataset.s); }); }
+const daily = (c, i) => { const a = visits(c, i - 1), b = visits(c, i); if (src === 'sem' || !a || !b) return change(a, b); const t = change(a / D.days[i - 1], b / D.days[i]); return t && t !== 'No change' ? `Per day, that’s ${t.toLowerCase()}` : t; };
 function change(a, b, m) { if (a == null || b == null) return null; const d = b - a; if (!d) return 'No change'; const up = d > 0 ? 'Up' : 'Down'; if (m && m.unit !== 'count') return `${up} ${gap(m, Math.abs(d))}`; if (!a) return 'New this month'; const p = Math.abs(d / a) * 100; return `${up} ${p < 10 ? trim(p, 1) : comma(p)}%`; }
 function chart(vals, goals, f, name) {
   const W = 340, H = 150, L = 26, R = 26, T = 30, B = 26, have = vals.filter(v => v != null), hi = Math.max(...have, ...(goals || [])) || 1, lo = goals ? Math.min(...have, ...goals) : 0, pad = (hi - lo) * .12 || hi * .1, y0 = goals ? Math.max(0, lo - pad) : 0;
@@ -156,18 +168,19 @@ function chart(vals, goals, f, name) {
 function cardHtml(x) {
   const back = `<button data-close>${tab === 'tour' ? 'Back to the tour' : 'Back to the list'}</button>`;
   if (x.kind === 'country') {
-    const v = visits(x, month), p = month ? visits(x, month - 1) : null, r = x.v[MS[month]], rk = ranked(month).indexOf(x) + 1, ch = change(p, v), kw = month && x.v[MS[month - 1]]?.[2];
-    return `<p class="cap">Country</p><h2>${esc(x.name)}</h2>` + (v == null ? `<div class="box"><p>Not recorded in ${long(month)}. Before October the dashboard only kept Bumpy’s largest markets.</p></div>` : `<div><span class="big">${comma(v)}</span><p>estimated visits in ${full(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
-      <div class="nums"><div class="box"><b>${rk ? '#' + rk : '—'}</b><span>of ${listed(month)} countries with visits</span></div><div class="box"><b>${trim(v / total(month) * 100, 1)}%</b><span>of recorded visits</span></div></div>`) +
-      `<div class="box">${chart(MS.map((_, i) => visits(x, i)), null, comma, 'Estimated visits by month in ' + x.name)}</div>` +
-      (r ? `<p>${comma(r[0])} on desktop and ${comma(r[1])} on mobile. Bumpy ranks for ${comma(r[2])} desktop keyword${r[2] === 1 ? '' : 's'} here${kw ? `, compared with ${comma(kw)} in ${long(month - 1)}` : ''}.</p>` : '') + `<p class="fine">These are Semrush estimates based on rankings, not measured visits.</p>${back}`;
+    const v = visits(x, month), S = SRC[src], r = x.v[MS[month]], rk = ranked(month).indexOf(x) + 1, ch = month ? daily(x, month) : null, kw = month && x.v[MS[month - 1]]?.[2];
+    return `<p class="cap">Country</p><h2>${esc(x.name)}</h2>` + (v == null ? `<div class="box"><p>Not recorded in ${long(month)}. Before October the dashboard only kept Bumpy’s largest markets.</p></div>` : `<div><span class="big">${comma(v)}</span><p>${S.line} in ${span(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
+      <div class="nums"><div class="box"><b>${rk ? '#' + rk : '—'}</b><span>of ${listed(month)} countries</span></div><div class="box"><b>${v && v / total(month) < .001 ? 'Under 0.1' : trim(v / total(month) * 100, 1)}%</b><span>of all ${S.one} placed on the map</span></div></div>`) +
+      `<div class="box">${chart(MS.map((_, i) => visits(x, i)), null, comma, `${S.name} by month in ${x.name}`)}${src === 'sem' ? '' : '<span class="fine">December covers 28 days.</span>'}</div>
+      <div class="box list srcs"><h3>${partial(month) ? 'December' : long(month)}, three ways</h3>${Object.keys(SRC).map(k => { const q = val(x, month, k); return `<button data-src="${k}"${k === src ? ' aria-current="true"' : ''}>${SRC[k].name}<span>${q == null ? 'Not recorded' : comma(q)}</span></button>`; }).join('')}</div>` +
+      (r ? `<p>Semrush sees ${comma(r[0])} on desktop and ${comma(r[1])} on mobile. Bumpy ranks for ${comma(r[2])} desktop keyword${r[2] === 1 ? '' : 's'} here${kw ? `, compared with ${comma(kw)} in ${long(month - 1)}` : ''}.</p>` : '') + `<p class="fine">${S.note}</p>${back}`;
   }
   const v = x.v[month], q = goalOf(x, month), s = status(x, month), p = share(x, month), ch = month ? change(x.v[month - 1], v, x) : null, qn = quarter(month).slice(4);
   return `<p class="cap">${esc(AREA[x.area])}</p><h2>${esc(x.name)}</h2><p>${esc(x.what)}</p>` + (v == null ? `<div class="box"><p>There is no figure for ${long(month)}.</p></div>` : `<div><span class="big">${esc(fmt(x, v))}</span><p>in ${full(month)}${ch ? `. ${ch} from ${long(month - 1)}.` : ''}</p></div>
     <div class="box"><span class="status">${icon(s)}${WORDS[s]}: ${Math.round(p * 100)}% of the ${qn} goal</span><div class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></div><span class="fine">${s === 'met' ? `The goal was ${esc(fmt(x, q))}.` : `${esc(gap(x, q - v))} to go to reach ${esc(fmt(x, q))}.`}</span></div>`) +
     `<div class="box">${chart(x.v, MS.map((_, i) => goalOf(x, i)), y => fmt(x, y), x.name + ' by month')}<span class="fine">Dashed line: the goal for that quarter.</span></div><div><h3>What moves it</h3><p>${esc(x.lever)}</p></div>${x.note ? `<p class="fine"><b>Data note:</b> ${esc(x.note)}</p>` : ''}<p class="fine">Source: ${esc(x.tool)}.</p>${back}`;
 }
-function renderCard() { const c = $('card'); c.hidden = !sel; if (sel) { c.innerHTML = cardHtml(sel); icons(c); c.querySelector('[data-close]').onclick = () => { const id = sel.id; choose(null); $('body').querySelector(`[data-go="${id}"]`)?.focus(); }; } $('tour').hidden = !!sel || tab !== 'tour'; $('explore').hidden = !!sel || tab !== 'explore'; $('about').hidden = !!sel || tab !== 'about'; }
+function renderCard() { const c = $('card'); c.hidden = !sel; if (sel) { c.innerHTML = cardHtml(sel); icons(c); c.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { const k = b.dataset.src; setSrc(k); $('card').querySelector(`[data-src="${k}"]`)?.focus({preventScroll: true}); }); c.querySelector('[data-close]').onclick = () => { const id = sel.id; choose(null); $('body').querySelector(`[data-go="${id}"]`)?.focus(); }; } $('tour').hidden = !!sel || tab !== 'tour'; $('explore').hidden = !!sel || tab !== 'explore'; $('about').hidden = !!sel || tab !== 'about'; }
 const go = (id, h) => `<button data-go="${esc(id)}">${h}</button>`;
 function wire(el) { el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => choose(byId[b.dataset.go], true)); }
 function renderTour() {
@@ -187,20 +200,22 @@ function tell() {
   if (voice && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(words), at = stop; u.lang = 'en'; u.onend = () => { if (stop === at) autoT = setTimeout(next, 1200); }; speechSynthesis.speak(u); }
   else if (auto) autoT = setTimeout(next, 3500 + words.length * 55);
 }
-function goStop(i) { stop = i; const s = TOUR[i]; sel = null; stopPlay(); setMonth(LAST); setScene(s.scene, true); focus = s.pick; tabTo('tour', true); fly(s.at ? (phone() && s.scene === 'world' && s.at[2] > 1 ? [s.at[0], s.at[1], s.at[2] * .92] : s.at) : whole); renderTour(); renderCard(); $('body').scrollTop = 0; tell(); }
+function goStop(i) { stop = i; const s = TOUR[i]; sel = null; stopPlay(); setSrc(s.src || 'ga'); setMonth(LAST); setScene(s.scene, true); focus = s.pick; tabTo('tour', true); fly(s.at ? (phone() && s.scene === 'world' && s.at[2] > 1 ? [s.at[0], s.at[1], s.at[2] * .92] : s.at) : whole); renderTour(); renderCard(); $('body').scrollTop = 0; tell(); }
 function renderExplore() {
   const el = $('explore'); let s;
-  if (scene === 'world') { const r = ranked(month), hid = D.coverage[MS[month]] !== 'all'; s = `<h2>${full(month)}, by country</h2><p>${comma(total(month))} estimated visits on desktop and mobile across ${r.length} countries.${hid ? ' Only the largest markets were recorded this month.' : ''}</p><div class="list">${r.slice(0, showAll ? 999 : 15).map((c, i) => go(c.id, `${i + 1}. ${esc(c.name)}<span>${comma(visits(c, month))}</span>`)).join('')}</div>${r.length > 15 ? `<button id="more">${showAll ? 'Show the top 15' : `Show all ${r.length}`}</button>` : ''}`; }
+  if (scene === 'world') { const r = ranked(month), hid = hidden(month); s = `<h2>${full(month)}, by country</h2><p>${comma(total(month))} ${SRC[src].line} across ${r.length} countries${partial(month) ? `, in ${span(month)}` : ''}.${hid ? ' Only the largest markets were recorded this month.' : ''}</p><div class="list">${r.slice(0, showAll ? 999 : 15).map((c, i) => go(c.id, `${i + 1}. ${esc(c.name)}<span>${comma(visits(c, month))}</span>`)).join('')}</div>${r.length > 15 ? `<button id="more">${showAll ? 'Show the top 15' : `Show all ${r.length}`}</button>` : ''}`; }
   else { const t = tally(month), qn = quarter(month).slice(4); s = `<h2>${full(month)}, by goal</h2><p>${t.met} of ${t.all} metrics at their ${qn} goal, ${t.close} close and ${t.behind} behind.${t.none ? ` ${t.none} had no figure yet.` : ''}</p>${AREAS.map(a => `<div class="list"><h3>${AREA[a]}</h3>${metrics.filter(m => m.area === a).sort((x, y) => (share(x, month) ?? 9) - (share(y, month) ?? 9)).map(m => { const st = status(m, month), p = share(m, month); return go(m.id, `${esc(m.name)}<span class="st">${p == null ? 'No data' : icon(st, 7) + `<span>${WORDS[st]}, ${p > 9.99 ? 'over 999' : Math.round(p * 100)}%</span>`}</span>`); }).join('')}</div>`).join('')}`; }
   el.innerHTML = s; wire(el); icons(el); if ($('more')) $('more').onclick = () => { showAll = !showAll; renderExplore(); };
 }
-$('about').innerHTML = `<h2>About these numbers</h2><p>This page tells the story of your SEO &amp; GEO dashboard. It holds a copy taken on 23 December 2026, so later changes to the dashboard won’t show here.</p><ul>
-  <li><b>December isn’t over.</b> Its figures were last updated on 21 December, and country traffic on 16 December. They may still move.</li>
-  <li><b>Visits are estimates.</b> Semrush works them out from rankings and search volumes. They are not measured sessions.</li>
-  <li><b>Country circles count desktop and mobile.</b> The USA and worldwide traffic goals come from separate dashboard figures, so the totals won’t match.</li>
-  <li><b>June to September cover the largest markets only.</b> A country missing in those months wasn’t recorded.</li>
+$('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures read straight from Google Analytics 4, Search Console and Semrush on 23 December 2026. The Goals view uses the same check where it could, and your SEO &amp; GEO dashboard for the rest. Nothing here updates by itself.</p><ul>
+  <li><b>Three ways to count.</b> GA4 counts website visits from organic search. Search Console counts clicks from Google. Semrush estimates visits from rankings. Pick one under the globe.</li>
+  <li><b>December is the latest 28 days.</b> GA4 covers ${D.live.ga}, Search Console ${D.live.gsc}. Changes are compared per day, so a shorter period doesn’t look like a fall.</li>
+  <li><b>Measured beats estimated.</b> Semrush can be far off in a single country. Use it to compare rankings, and GA4 or Search Console to see what really happened.</li>
+  <li><b>GA4 means the website only.</b> The same GA4 property also holds the iOS and Android apps, which are left out here.</li>
+  <li><b>A few visits have no country.</b> Those, and some very small places, aren’t on the map.</li>
+  <li><b>Read from GA4:</b> organic sessions, engagement, events and sign-ups. Some earlier months differ from the dashboard. <b>Read from Semrush:</b> USA traffic, USA top 10 keywords and search features. All other metrics are the dashboard’s own figures, updated on 21 December.</li>
+  <li><b>Semrush country figures from June to September cover the largest markets only.</b></li>
   <li><b>Indexed pages read 5 from June to September</b> because they came from the wrong Search Console property. The jump in October is a fix, not growth.</li>
-  <li><b>August’s engaged sessions look too low.</b> The dashboard flags that figure as a likely typo.</li>
   <li><b>Goals change each quarter.</b> A month is compared with its own quarter’s goal. June uses the Q3 goal, as no earlier one was set.</li></ul>
   <p>In the Goals view, distance is progress. Dots stop moving inwards at 180% of a goal and outwards at 50%, so a dot at the edge can be further along than it looks. Direction only separates the four areas.</p>
   <p class="fine">Map shapes are from Natural Earth, drawn with d3-geo. Borders are simplified.</p>`;
@@ -210,15 +225,18 @@ function tabTo(t, quiet) { tab = t; document.querySelectorAll('nav button').forE
 function setScene(s, quiet) {
   scene = s; document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === s)); dirty = true; anim = null;
   document.querySelector('h1').textContent = s === 'world' ? 'Around the world' : 'Closer to our goals'; $('sub').textContent = s === 'world' ? 'Where people find Bumpy through search' : 'How close each goal is';
-  $('legend').innerHTML = s === 'world' ? `<div>${icon('dot', 9)}Bigger circle, more visits</div>` : ['met', 'close', 'behind'].map(k => `<div>${icon(k, 8)}${WORDS[k]}</div>`).join(''); icons($('legend')); if (w) measure();
+  $('legend').innerHTML = s === 'world' ? `<div>${icon('dot', 9)}Bigger circle, more ${src === 'gsc' ? 'clicks' : 'visits'}</div>` : ['met', 'close', 'behind'].map(k => `<div>${icon(k, 8)}${WORDS[k]}</div>`).join(''); icons($('legend')); if (w) measure();
   renderBars(); if (!quiet) { focus = []; sel = null; if (tab === 'tour') tabTo('explore', true); renderCard(); if (tab === 'explore') renderExplore(); fly(home(), 700); }
 }
 function renderBars() {
-  const wd = scene === 'world', vals = MS.map((_, i) => wd ? byId.est_traffic_ww.v[i] : tally(i).met), hi = Math.max(...vals), box = $('bars');
+  const wd = scene === 'world', vals = MS.map((_, i) => wd ? world(i) : tally(i).met), hi = Math.max(...vals), box = $('bars');
   if (!box.children.length) MS.forEach((_, i) => { const b = document.createElement('button'); b.innerHTML = '<small></small><i></i><span></span>'; b.lastChild.textContent = short(i); b.onclick = () => { stopPlay(); setMonth(i); }; box.append(b); });
-  [...box.children].forEach((b, i) => { const t = wd ? Math.round(vals[i] / 1000) + 'K' : vals[i]; b.children[0].textContent = t; b.children[1].style.height = Math.max(3, vals[i] / hi * (innerWidth > 860 ? 34 : 20)) + 'px'; b.setAttribute('aria-pressed', i === month); b.setAttribute('aria-label', `${full(i)}: ${wd ? comma(vals[i]) + ' estimated visits worldwide' : vals[i] + ' metrics at goal'}`); });
-  $('cap').innerHTML = `<b>${full(month)}</b>${wd ? 'Estimated visits worldwide' : 'Metrics at goal. Goals rose in October.'}`;
+  [...box.children].forEach((b, i) => { const t = wd ? Math.round(vals[i] / 1000) + 'K' : vals[i]; b.children[0].textContent = t; b.children[1].style.height = Math.max(3, vals[i] / hi * (innerWidth > 860 ? 34 : 20)) + 'px'; b.setAttribute('aria-pressed', i === month); b.setAttribute('aria-label', `${full(i)}: ${wd ? `${comma(vals[i])} ${SRC[src].one} worldwide` : vals[i] + ' metrics at goal'}`); });
+  $('when').textContent = full(month); $('capt').hidden = wd; $('src').hidden = !wd; $('src').value = src;
 }
+function setSrc(s) { if (s === src) return; src = s; dirty = true; if (scene === 'world') { renderBars(); $('legend').innerHTML = `<div>${icon('dot', 9)}Bigger circle, more ${src === 'gsc' ? 'clicks' : 'visits'}</div>`; icons($('legend')); if (w) measure(); } if (tab === 'explore') renderExplore(); renderCard(); }
+$('src').innerHTML = Object.entries(SRC).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('');
+$('src').onchange = e => setSrc(e.target.value);
 function setMonth(i) { if (month === i) return; month = i; dirty = true; renderBars(); if (tab === 'explore') renderExplore(); renderCard(); }
 function stopPlay() { clearInterval(playing); playing = 0; $('play').textContent = 'Play'; $('play').setAttribute('aria-pressed', 'false'); }
 $('play').onclick = () => { if (playing) return stopPlay(); clearTimeout(autoT); if (month === LAST) { mf = 0; setMonth(0); } $('play').textContent = 'Pause'; $('play').setAttribute('aria-pressed', 'true'); playing = setInterval(() => { if (month >= LAST) return stopPlay(); setMonth(month + 1); if (month === LAST) stopPlay(); }, 1500); };
@@ -244,7 +262,7 @@ const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.le
 cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, at(e)); moved = ptr.size > 1 ? 99 : 0; spread = 0; $('tip').hidden = true; };
 cv.onpointermove = e => {
   const p = at(e), q = ptr.get(e.pointerId);
-  if (!q) { if (e.pointerType === 'mouse') { const o = hit(...p); cv.classList.toggle('hot', !!o); const t = $('tip'); t.hidden = !o; if (o) { t.innerHTML = `<b>${esc(o.name)}</b>${o.kind === 'country' ? (visits(o, month) == null ? 'Not recorded' : comma(visits(o, month)) + ' visits') : `${esc(fmt(o, o.v[month]))}, ${Math.round(share(o, month) * 100)}% of goal`}`; t.style.left = clamp(p[0] + 16, 8, w - t.offsetWidth - 8) + 'px'; t.style.top = clamp(p[1] + 18, 8, h - t.offsetHeight - 8) + 'px'; } } return; }
+  if (!q) { if (e.pointerType === 'mouse') { const o = hit(...p); cv.classList.toggle('hot', !!o); const t = $('tip'); t.hidden = !o; if (o) { t.innerHTML = `<b>${esc(o.name)}</b>${o.kind === 'country' ? (visits(o, month) == null ? 'Not recorded' : `${comma(visits(o, month))} ${SRC[src].one}`) : `${esc(fmt(o, o.v[month]))}, ${Math.round(share(o, month) * 100)}% of goal`}`; t.style.left = clamp(p[0] + 16, 8, w - t.offsetWidth - 8) + 'px'; t.style.top = clamp(p[1] + 18, 8, h - t.offsetHeight - 8) + 'px'; } } return; }
   ptr.set(e.pointerId, p); moved += Math.hypot(p[0] - q[0], p[1] - q[1]);
   if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) zoom(d / spread); spread = d; pan((p[0] - q[0]) / 2, (p[1] - q[1]) / 2); } else if (moved > 5) { cv.classList.add('drag'); pan(p[0] - q[0], p[1] - q[1]); }
 };
@@ -268,8 +286,8 @@ document.fonts?.ready.then(measure); document.fonts?.load('800 40px "Open Sans"'
 addEventListener('resize', renderBars);
 const kept = window.claude?.hot?.data;
 goStop(kept?.stop ?? 0);
-if (kept) { if (kept.month != null) setMonth(kept.month); if (kept.tab && kept.tab !== 'tour') { setScene(kept.scene, true); tabTo(kept.tab); } if (byId[kept.sel]) choose(byId[kept.sel], true); }
-window.claude?.hot?.snapshot?.(() => ({stop, month, tab, scene, sel: sel?.id})); window.claude?.hot?.ready?.();
-window.bumpyWorld = {goStop, choose: id => choose(byId[id] || null, true), setMonth, setScene, get hot() { return hot; }, get state() { return {scene, month, stop, sel: sel?.id, idle: !anim && mf === month && (mix === 0 || mix === 1)}; }, tally, TOUR};
+if (kept) { if (SRC[kept.src]) setSrc(kept.src); if (kept.month != null) setMonth(kept.month); if (kept.tab && kept.tab !== 'tour') { setScene(kept.scene, true); tabTo(kept.tab); } if (byId[kept.sel]) choose(byId[kept.sel], true); }
+window.claude?.hot?.snapshot?.(() => ({stop, src, month, tab, scene, sel: sel?.id})); window.claude?.hot?.ready?.();
+window.bumpyWorld = {goStop, choose: id => choose(byId[id] || null, true), setMonth, setScene, setSrc, get hot() { return hot; }, get state() { return {scene, src, month, stop, sel: sel?.id, idle: !anim && mf === month && (mix === 0 || mix === 1)}; }, tally, TOUR};
 requestAnimationFrame(frame);
 })();
