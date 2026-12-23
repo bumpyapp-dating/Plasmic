@@ -47,7 +47,7 @@ const grid = d3.geoGraticule10();
 
 /* ---------- state ---------- */
 const cv = $('view'), g = cv.getContext('2d');
-let w = 0, h = 0, dpr = 1, scene = 'world', mix = 0, month = LAST, mf = LAST, stop = 0, tab = 'tour', sel = null, focus = [], anim = null, dirty = true, playing = 0, auto = false, voice = false, autoT = 0, showAll = false;
+let w = 0, h = 0, dpr = 1, scene = 'world', mix = 0, month = LAST, mf = LAST, stop = 0, tab = 'tour', sel = null, focus = [], anim = null, dirty = true, playing = 0, auto = false, voice = false, autoT = 0, showAll = false, menu = true;
 const cam = {world: {x: 20, y: 18, k: 1}, goals: {x: 0, y: 0, k: 1}};
 const phone = () => w < 620;
 const centre = () => phone() ? [w / 2, h / 2 + 12] : [w > 760 ? w * .56 : w / 2, h / 2 + (scene === 'goals' ? 8 : 4)];
@@ -180,18 +180,29 @@ function cardHtml(x) {
     <div class="box"><span class="status">${icon(s)}${WORDS[s]}: ${Math.round(p * 100)}% of the ${qn} goal</span><div class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></div><span class="fine">${s === 'met' ? `The goal was ${esc(fmt(x, q))}.` : `${esc(gap(x, q - v))} to go to reach ${esc(fmt(x, q))}.`}</span></div>`) +
     `<div class="box">${chart(x.v, MS.map((_, i) => goalOf(x, i)), y => fmt(x, y), x.name + ' by month')}<span class="fine">Dashed line: the goal for that quarter.</span></div><div><h3>What moves it</h3><p>${esc(x.lever)}</p></div>${x.note ? `<p class="fine">${esc(x.note)}</p>` : ''}<p class="fine">Source: ${esc(x.tool)}.</p>${back}`;
 }
-function renderCard() { const c = $('card'); c.hidden = !sel; if (sel) { c.innerHTML = cardHtml(sel); icons(c); c.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { const k = b.dataset.src; setSrc(k); $('card').querySelector(`[data-src="${k}"]`)?.focus({preventScroll: true}); }); c.querySelector('[data-close]').onclick = () => { const id = sel.id; choose(null); $('body').querySelector(`[data-go="${id}"]`)?.focus(); }; } $('tour').hidden = !!sel || tab !== 'tour'; $('explore').hidden = !!sel || tab !== 'explore'; $('about').hidden = !!sel || tab !== 'about'; }
+function renderCard() { const c = $('card'); c.hidden = !sel; if (sel) { c.innerHTML = cardHtml(sel); icons(c); c.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { const k = b.dataset.src; setSrc(k); $('card').querySelector(`[data-src="${k}"]`)?.focus({preventScroll: true}); }); c.querySelector('[data-close]').onclick = () => { const id = sel.id; choose(null); $('body').querySelector(`[data-go="${id}"]`)?.focus(); }; } $('tour').hidden = !!sel || tab !== 'tour'; $('explore').hidden = !!sel || tab !== 'explore'; $('start').hidden = !(menu && tab === 'tour' && !sel); $('about').hidden = !!sel || tab !== 'about'; }
 const go = (id, h) => `<button data-go="${esc(id)}">${h}</button>`;
 function wire(el) { el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => choose(byId[b.dataset.go], true)); }
+const GROUPS = [['world', 'Around the world'], ['goals', 'Closer to our goals']];
+function renderMenu() {
+  const el = $('tour');
+  el.innerHTML = `<h2>Take the tour</h2><p>See where people find Bumpy and how close our goals are, one stop at a time.</p>
+    <button id="begin" class="main big-go">Start the tour<span>${TOUR.length} stops</span></button>
+    <p class="or">Or tap any stop to go straight there</p>` + GROUPS.map(([s, name]) => `<div class="picks"><h3>${name}</h3>${TOUR.map((t, i) => t.scene === s ? `<button data-stop="${i}"><b>${i + 1}</b><span>${esc(t.title)}</span><i aria-hidden="true">›</i></button>` : '').join('')}</div>`).join('');
+  $('begin').onclick = () => { goStop(0); $('next')?.focus({preventScroll: true}); };
+  el.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => { goStop(+b.dataset.stop); $('next')?.focus({preventScroll: true}); });
+}
+function openMenu() { menu = true; stop = 0; sel = null; focus = []; stopPlay(); clearTimeout(autoT); try { speechSynthesis.cancel(); } catch {} setSrc('ga'); setMonth(LAST); setScene('world', true); fly(home()); tabTo('tour', true); renderTour(); renderCard(); $('body').scrollTop = 0; dirty = true; }
 function renderTour() {
-  const s = TOUR[stop], el = $('tour');
-  el.innerHTML = `<p class="cap">Stop ${stop + 1} of ${TOUR.length}</p><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p>` + (s.nums ? `<div class="nums">${s.nums.map(([a, b]) => `<div class="box"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}</div>` : '') + (s.list ? `<div class="box">${s.list.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join('')}</div>` : '') + (s.more ? `<p>${esc(s.more)}</p>` : '') +
+  if (menu) return renderMenu();
+  const s = TOUR[stop], el = $('tour'), last = stop === TOUR.length - 1;
+  el.innerHTML = `<div class="where"><button id="all">All stops</button><span>Stop ${stop + 1} of ${TOUR.length}</span></div><div class="trail" aria-hidden="true">${TOUR.map((_, i) => `<i${i <= stop ? ' class="on"' : ''}></i>`).join('')}</div><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p>` + (s.nums ? `<div class="nums">${s.nums.map(([a, b]) => `<div class="box"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}</div>` : '') + (s.list ? `<div class="box">${s.list.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join('')}</div>` : '') + (s.more ? `<p>${esc(s.more)}</p>` : '') +
     ((s.links || s.pick).length ? `<div class="links">${(s.links || s.pick).map(id => go(id, esc(byId[id].name))).join('')}</div>` : '') +
-    `<div class="step"><button id="prev"${stop ? '' : ' disabled'}>Back</button><button id="next" class="main">${stop === TOUR.length - 1 ? 'Start again' : 'Next'}</button></div>
-    <div class="opts"><label><input type="checkbox" id="auto"${auto ? ' checked' : ''}>Move on automatically</label>${window.speechSynthesis ? `<label><input type="checkbox" id="voice"${voice ? ' checked' : ''}>Read aloud</label>` : ''}</div>
-    <div class="stops list">${TOUR.map((t, i) => `<button data-stop="${i}"${i === stop ? ' aria-current="step"' : ''}>${esc(t.title)}</button>`).join('')}</div>`;
-  wire(el); const step = d => { goStop((stop + d + TOUR.length) % TOUR.length); $('next').focus({preventScroll: true}); };
-  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); el.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => goStop(+b.dataset.stop));
+    `<div class="step"><button id="next" class="main big-go">${last ? 'See all stops' : `Next<span>${esc(TOUR[stop + 1].title)}</span>`}</button>${stop ? '<button id="prev">Back</button>' : ''}</div>
+    <div class="opts"><label><input type="checkbox" id="auto"${auto ? ' checked' : ''}>Move on automatically</label>${window.speechSynthesis ? `<label><input type="checkbox" id="voice"${voice ? ' checked' : ''}>Read aloud</label>` : ''}</div>`;
+  wire(el); const step = d => { goStop(stop + d); $('next').focus({preventScroll: true}); };
+  $('all').onclick = () => { openMenu(); $('begin').focus({preventScroll: true}); };
+  $('next').onclick = () => last ? $('all').click() : step(1); if (stop) $('prev').onclick = () => step(-1);
   $('auto').onchange = e => { auto = e.target.checked; tell(); }; if ($('voice')) $('voice').onchange = e => { voice = e.target.checked; tell(); };
 }
 function tell() {
@@ -200,7 +211,7 @@ function tell() {
   if (voice && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(words), at = stop; u.lang = 'en'; u.onend = () => { if (stop === at) autoT = setTimeout(next, 1200); }; speechSynthesis.speak(u); }
   else if (auto) autoT = setTimeout(next, 3500 + words.length * 55);
 }
-function goStop(i) { stop = i; const s = TOUR[i]; sel = null; stopPlay(); setSrc(s.src || 'ga'); setMonth(LAST); setScene(s.scene, true); focus = s.pick; tabTo('tour', true); fly(s.at ? (phone() && s.scene === 'world' && s.at[2] > 1 ? [s.at[0], s.at[1], s.at[2] * .92] : s.at) : whole); renderTour(); renderCard(); $('body').scrollTop = 0; tell(); }
+function goStop(i) { menu = false; stop = i; const s = TOUR[i]; sel = null; stopPlay(); setSrc(s.src || 'ga'); setMonth(LAST); setScene(s.scene, true); focus = s.pick; tabTo('tour', true); fly(s.at ? (phone() && s.scene === 'world' && s.at[2] > 1 ? [s.at[0], s.at[1], s.at[2] * .92] : s.at) : whole); renderTour(); renderCard(); $('body').scrollTop = 0; tell(); }
 function renderExplore() {
   const el = $('explore'); let s;
   if (scene === 'world') { const r = ranked(month), hid = hidden(month); s = `<h2>${full(month)}, by country</h2><p>${comma(total(month))} ${SRC[src].line} across ${r.length} countries${partial(month) ? `, in ${span(month)}` : ''}.${hid ? ' Only the largest markets were recorded this month.' : ''}</p><div class="list">${r.slice(0, showAll ? 999 : 15).map((c, i) => go(c.id, `${i + 1}. ${esc(c.name)}<span>${comma(visits(c, month))}</span>`)).join('')}</div>${r.length > 15 ? `<button id="more">${showAll ? 'Show the top 15' : `Show all ${r.length}`}</button>` : ''}`; }
@@ -218,7 +229,7 @@ $('about').innerHTML = `<h2>About these numbers</h2><p>The globe uses figures re
   <li><b>Goals change each quarter.</b> A month is compared with its own quarter’s goal. June uses the Q3 goal, as no earlier one was set.</li></ul>
   <p>In the Goals view, distance is progress. Dots stop moving inwards at 180% of a goal and outwards at 50%, so a dot at the edge can be further along than it looks. Direction only separates the four areas.</p>
   <p class="fine">Map shapes are from Natural Earth, drawn with d3-geo. Borders are simplified.</p>`;
-function tabTo(t, quiet) { tab = t; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); if (t !== 'tour') { clearTimeout(autoT); try { speechSynthesis.cancel(); } catch {} } if (!quiet) { sel = null; if (t !== 'tour') focus = []; else { goStop(stop); return; } renderCard(); dirty = true; } if (t === 'explore') renderExplore(); }
+function tabTo(t, quiet) { tab = t; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); if (t !== 'tour') { clearTimeout(autoT); try { speechSynthesis.cancel(); } catch {} } if (!quiet) { sel = null; if (t !== 'tour') focus = []; else { menu ? openMenu() : goStop(stop); return; } renderCard(); dirty = true; } if (t === 'explore') renderExplore(); }
 
 /* ---------- scene, month, selection ---------- */
 function setScene(s, quiet) {
@@ -284,9 +295,10 @@ new ResizeObserver(() => { w = $('stage').clientWidth; h = $('stage').clientHeig
 document.fonts?.ready.then(measure); document.fonts?.load('800 40px "Open Sans"').then(() => dirty = true, () => {});
 addEventListener('resize', renderBars);
 const kept = window.claude?.hot?.data;
-goStop(kept?.stop ?? 0);
+$('start').onclick = () => $('begin').click();
+kept?.stop != null ? goStop(kept.stop) : openMenu();
 if (kept) { if (SRC[kept.src]) setSrc(kept.src); if (kept.month != null) setMonth(kept.month); if (kept.tab && kept.tab !== 'tour') { setScene(kept.scene, true); tabTo(kept.tab); } if (byId[kept.sel]) choose(byId[kept.sel], true); }
-window.claude?.hot?.snapshot?.(() => ({stop, src, month, tab, scene, sel: sel?.id})); window.claude?.hot?.ready?.();
-window.bumpyWorld = {goStop, choose: id => choose(byId[id] || null, true), setMonth, setScene, setSrc, get hot() { return hot; }, get state() { return {scene, src, month, stop, sel: sel?.id, idle: !anim && mf === month && (mix === 0 || mix === 1)}; }, tally, TOUR};
+window.claude?.hot?.snapshot?.(() => ({stop: menu ? null : stop, src, month, tab, scene, sel: sel?.id})); window.claude?.hot?.ready?.();
+window.bumpyWorld = {goStop, openMenu, choose: id => choose(byId[id] || null, true), setMonth, setScene, setSrc, get hot() { return hot; }, get state() { return {scene, src, month, stop, sel: sel?.id, idle: !anim && mf === month && (mix === 0 || mix === 1)}; }, tally, TOUR};
 requestAnimationFrame(frame);
 })();
